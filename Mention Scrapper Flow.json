@@ -1,0 +1,534 @@
+{
+  "name": "Mention Scrapper Flow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "3456b986-6652-4325-89e3-4f6319090092",
+      "name": "Schedule"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "310d9fe1-d0f7-4aa5-be43-5ddeea16c613",
+              "name": "business",
+              "value": "Resulta",
+              "type": "string"
+            },
+            {
+              "id": "c70bebf9-2700-446b-845b-4d7528bec1c6",
+              "name": "=keyword",
+              "value": "Resulta School Nigeria",
+              "type": "string"
+            },
+            {
+              "id": "1d269ae4-a2c2-4167-90e4-6cbfc939a944",
+              "name": "chat_id",
+              "value": "9075290583",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "108b3976-656f-4d2b-85b5-8940f5f6ad8c",
+      "name": "Config"
+    },
+    {
+      "parameters": {
+        "operation": "Run actor and get dataset",
+        "actorSource": "store",
+        "actorId": {
+          "__rl": true,
+          "value": "61RPP7dywgiy0JPD0",
+          "mode": "list",
+          "cachedResultName": "Twitter Scraper - X Scraper / Tweet Scraper / X.com Scraper API (apidojo/tweet-scraper)",
+          "cachedResultUrl": "https://console.apify.com/actors/61RPP7dywgiy0JPD0/input"
+        },
+        "customBody": "={\n  \"searchTerms\": [{{ JSON.stringify($json.keyword) }}],\n  \"sort\": \"Latest\",\n  \"maxItems\": 50\n}",
+        "timeout": {},
+        "maxTotalChargeUsd": {},
+        "authentication": "apifyOAuth2Api"
+      },
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "57191f02-a86a-4da0-8672-a09fe21cdf34",
+      "name": "X apify",
+      "credentials": {
+        "apifyOAuth2Api": {
+          "id": "Ti2m9vAvcrLUSaxz",
+          "name": "Apify account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $('Config').first().json;\nreturn $input.all()\n  .filter(i => !i.json.noResults && i.json.id)\n  .map(i => ({ json: {\n    business: c.business,\n    chat_id: c.chat_id,\n    source: 'x',\n    post_id: 'x_' + i.json.id,\n    author: i.json.author?.userName || '',\n    text: (i.json.text || '').slice(0, 1500),\n    url: i.json.url,\n    date: i.json.createdAt\n  }}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "93b2c0e9-d8f4-48ae-9266-84b29351b17f",
+      "name": "X clean"
+    },
+    {
+      "parameters": {
+        "operation": "Run actor and get dataset",
+        "actorSource": "store",
+        "actorId": {
+          "__rl": true,
+          "value": "nFJndFXA5zjCTuudP",
+          "mode": "list",
+          "cachedResultName": "Google Search Results Scraper (apify/google-search-scraper)",
+          "cachedResultUrl": "https://console.apify.com/actors/nFJndFXA5zjCTuudP/input"
+        },
+        "customBody": "={\n  \"queries\": {{ JSON.stringify($json.keyword) }},\n  \"resultsPerPage\": 10,\n  \"maxPagesPerQuery\": 1,\n  \"tbs\": \"qdr:d\"\n}",
+        "timeout": {},
+        "maxTotalChargeUsd": {},
+        "authentication": "apifyOAuth2Api"
+      },
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 2,
+      "position": [
+        592,
+        144
+      ],
+      "id": "c3dcf998-98c1-406c-a5c6-de2cc20e4456",
+      "name": "Google Search Results Apify",
+      "credentials": {
+        "apifyOAuth2Api": {
+          "id": "Ti2m9vAvcrLUSaxz",
+          "name": "Apify account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $('Config').first().json;\nconst out = [];\nfor (const item of $input.all()) {\n  for (const r of item.json.organicResults || []) {\n    out.push({ json: {\n      business: c.business,\n      chat_id: c.chat_id,\n      source: 'google',\n      post_id: 'g_' + r.url,\n      author: r.displayedUrl || '',\n      text: ((r.title || '') + ' ' + (r.description || '')).slice(0, 1500),\n      url: r.url,\n      date: new Date().toISOString()\n    }});\n  }\n}\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        816,
+        144
+      ],
+      "id": "84f28de2-a4a6-4a18-8b92-ebb71c874c37",
+      "name": "Google Clean"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        1040,
+        144
+      ],
+      "id": "507ec99d-98ac-4050-b5eb-73e374ab4771",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.post_id }}",
+        "options": {
+          "scope": "workflow"
+        }
+      },
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1264,
+        144
+      ],
+      "id": "50acc7d1-8023-4c49-873f-621df46d2662",
+      "name": "Remove Duplicates"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Business: {{ $json.business }}\nPost: {{ $json.text }}\n\nDecide if this post is genuinely about this business, not something else with the same name. Return JSON only.",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": []
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        912,
+        384
+      ],
+      "id": "d8537107-67a9-4dc8-910b-14e8496cf4a9",
+      "name": "AI analysis",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        784,
+        480
+      ],
+      "id": "d67a1183-b1a5-428e-b0ee-33e1a4170fa1",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "I9HffJE0JM7v1yff",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"is_about_business\": true,\n  \"sentiment\": \"negative\",\n  \"urgency\": \"high\",\n  \"summary\": \"one sentence summary\",\n  \"suggested_reply\": \"short polite reply\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1056,
+        608
+      ],
+      "id": "27637b2f-04eb-469d-97eb-f5ec1ccfd33f",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7773a9b4-3ce2-4711-ba99-72b3d70fb2c7",
+              "name": "=is_about_business",
+              "value": "={{ $json.output.is_about_business }}",
+              "type": "boolean"
+            },
+            {
+              "id": "39101f01-7143-434f-8195-819f2665c60b",
+              "name": "sentiment",
+              "value": "={{ $json.output.sentiment }}",
+              "type": "string"
+            },
+            {
+              "id": "f3a0c9e7-172e-4b6b-91f8-8e181fcede9e",
+              "name": "urgency",
+              "value": "={{ $json.output.urgency }}",
+              "type": "string"
+            },
+            {
+              "id": "6e26c087-8bc1-471f-aff9-b1ab18bb8b20",
+              "name": "summary",
+              "value": "={{ $json.output.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "5f166946-e732-4b7e-9072-2f6730a82a93",
+              "name": "suggested_reply",
+              "value": "={{ $json.output.suggested_reply }}",
+              "type": "string"
+            },
+            {
+              "id": "40e208b0-f848-47c1-825d-4814f86e7ae1",
+              "name": "url",
+              "value": "={{ $('Remove Duplicates').item.json.url }}",
+              "type": "string"
+            },
+            {
+              "id": "b0717a96-c8bf-4f69-a1f3-7b0ed154cb7f",
+              "name": "source",
+              "value": "={{ $('Remove Duplicates').item.json.source }}",
+              "type": "string"
+            },
+            {
+              "id": "8151aadb-5009-41c0-970d-15d1451b7732",
+              "name": "business",
+              "value": "={{ $('Remove Duplicates').item.json.business }}",
+              "type": "string"
+            },
+            {
+              "id": "b4a01399-8923-463c-a973-2cb57e6eff75",
+              "name": "chat_id",
+              "value": "={{ $('Remove Duplicates').item.json.chat_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1264,
+        384
+      ],
+      "id": "ce562d99-d9eb-41f4-90b8-709c06bcf886",
+      "name": "Merge fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "0bcf8ee9-0a54-49e9-9e31-ae41cde0ac3d",
+              "leftValue": "={{ $json.is_about_business }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1488,
+        384
+      ],
+      "id": "171e0092-1420-4a3c-9020-9c52d667d483",
+      "name": "Is about business"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "=🚨 {{ $json.business }} mentioned on {{ $json.source }} Sentiment: {{ $json.sentiment }} | Urgency: {{ $json.urgency }}  {{ $json.summary }}  🔗 {{ $json.url }}  Suggested reply: {{ $json.suggested_reply }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1712,
+        288
+      ],
+      "id": "5e5cdc22-7568-4535-a5cb-32dbcdbbea4a",
+      "name": "Alert owner",
+      "webhookId": "fd1d129a-318b-41a2-9a61-391f3e91daed",
+      "credentials": {
+        "telegramApi": {
+          "id": "tvwngsPRCe1OvfdA",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "X apify",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Google Search Results Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "X apify": {
+      "main": [
+        [
+          {
+            "node": "X clean",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Search Results Apify": {
+      "main": [
+        [
+          {
+            "node": "Google Clean",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Clean": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "X clean": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Remove Duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Duplicates": {
+      "main": [
+        [
+          {
+            "node": "AI analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI analysis",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI analysis",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI analysis": {
+      "main": [
+        [
+          {
+            "node": "Merge fields",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge fields": {
+      "main": [
+        [
+          {
+            "node": "Is about business",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is about business": {
+      "main": [
+        [
+          {
+            "node": "Alert owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "564845df-2a96-49ce-8a1b-cfc6410a9670",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "084b8ddff6b9a7572674e95ac6fb50f3c619baa01fd3bd09757c9aa1facffeba"
+  },
+  "nodeGroups": [],
+  "id": "6eaKpVwBbKizd3OV",
+  "tags": []
+}
